@@ -1,3 +1,4 @@
+
 <!doctype html>
 <html lang="de">
 <head>
@@ -112,26 +113,27 @@ CHATBEFEHLE – NUR BROADCASTER
 !steps weiter      Fortsetzen
 !steps reset       Zurücksetzen
 
-!steps set 5000    Auf 5000 Schritte setzen
-!steps 5000        Auf 5000 Schritte setzen
-!steps +100        100 Schritte hinzufügen
-!steps -100        100 Schritte abziehen
+!steps set 5000    Schrittzahl setzen
+!steps 5000        Schrittzahl setzen
+!steps +100        Schritte hinzufügen
+!steps -100        Schritte abziehen
 
-Manuelle Korrekturen verändern den
-Start-/Pause-Zustand nicht.
+!steps goal 5000   Individuelles Ziel setzen
+!steps goal 10000  Ziel auf 10000 setzen
 
-Siegerehrung bei 10.000 Schritten,
-einmal pro Reset.
+Ein neues Ziel aktiviert die Siegerehrung erneut.
+Ist das neue Ziel bereits erreicht, startet
+die Siegerehrung sofort.
 
-Design aus bisheriger Version übernommen.
-Live-Verbindung und Audio in OBS ungetestet.
+Reset setzt die Schritte zurück,
+behält aber das eingestellte Ziel.
 */
 
 const channel = 'fuxine';
 const key = 'fuxine-steps-v3';
 const rate = 83 / 60000;
-const goal = 10000;
 
+let goal = 10000;
 let elapsed = 0;
 let started = null;
 let celebrated = false;
@@ -145,6 +147,13 @@ try {
 
     if (saved) {
         celebrated = !!saved.celebrated;
+
+        if (
+            Number.isSafeInteger(saved.goal) &&
+            saved.goal > 0
+        ) {
+            goal = saved.goal;
+        }
 
         if (
             Number.isFinite(saved.elapsed) &&
@@ -184,7 +193,8 @@ function save() {
             JSON.stringify({
                 elapsed,
                 started,
-                celebrated
+                celebrated,
+                goal
             })
         );
     } catch {}
@@ -289,6 +299,21 @@ function render() {
     }
 }
 
+function setGoal(value) {
+    if (!Number.isSafeInteger(value) || value <= 0) {
+        return;
+    }
+
+    if (value === goal) return;
+
+    goal = value;
+    celebrated = false;
+
+    clearAward();
+    save();
+    render();
+}
+
 function setSteps(value) {
     if (!Number.isSafeInteger(value)) return;
 
@@ -323,6 +348,11 @@ function command(input) {
         started = null;
         celebrated = false;
         clearAward();
+
+    } else if (/^goal\s+\d+$/.test(c)) {
+
+        setGoal(Number(c.split(/\s+/)[1]));
+        return;
 
     } else if (/^\+\d+$/.test(c)) {
 
